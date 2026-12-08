@@ -1,0 +1,2576 @@
+<!DOCTYPE html>
+<html lang="de-CH" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ShakeLab – Meine Ernährungs- & Shake-App</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    /* Versteckt Number-Input Pfeile für saubere Android-Touch-Eingabe */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: slideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- TOP APP BAR (Android Material Header)                                 -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="window.app.navigate('home')">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+          <i class="fa-solid fa-blender text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">
+            Shake<span class="text-emerald-500">Lab</span>
+          </h1>
+          <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
+            Muskelaufbau & Ernährung
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Speicherstatus-Anzeige -->
+        <div id="sync-indicator" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="sync-text" class="hidden sm:inline">Gespeichert</span>
+        </div>
+
+        <!-- Hell / Dunkel Modus -->
+        <button onclick="window.app.toggleTheme()" aria-label="Design wechseln" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 transition active:scale-95">
+          <i id="theme-icon" class="fa-solid fa-sun text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- STICKY LIVE-NÄHRWERT-PANEL (NUR IM BEREICH «SHAKE ERSTELLEN» AKTIV)   -->
+  <!-- Bleibt beim Scrollen und Mengenändern permanent sichtbar!             -->
+  <!-- ===================================================================== -->
+  <div id="live-nutrition-bar" class="hidden sticky top-[65px] z-20 bg-slate-900 dark:bg-slate-900/95 text-white border-b border-slate-800 shadow-xl backdrop-blur-md">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Live-Nährwerte
+          </span>
+          <span id="live-shake-title-badge" class="text-xs text-slate-300 font-medium truncate max-w-[150px] sm:max-w-[240px]">Neuer Shake</span>
+        </div>
+        <span id="live-total-weight" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">
+          0 g / ml gesamt
+        </span>
+      </div>
+
+      <!-- Haupt-Makros (Kalorien, Protein, KH, Fett) -->
+      <div class="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
+        <div class="bg-amber-500/15 border border-amber-500/30 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] uppercase tracking-wide text-amber-300 font-semibold">Kalorien</div>
+          <div class="text-sm sm:text-base font-extrabold text-amber-400 leading-tight">
+            <span id="live-kcal">0</span> <span class="text-[10px] font-semibold">kcal</span>
+          </div>
+        </div>
+        <div class="bg-emerald-500/15 border border-emerald-500/30 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] uppercase tracking-wide text-emerald-300 font-semibold">Protein</div>
+          <div class="text-sm sm:text-base font-extrabold text-emerald-400 leading-tight">
+            <span id="live-protein">0</span> <span class="text-[10px] font-semibold">g</span>
+          </div>
+        </div>
+        <div class="bg-sky-500/15 border border-sky-500/30 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] uppercase tracking-wide text-sky-300 font-semibold">Kohlenh.</div>
+          <div class="text-sm sm:text-base font-extrabold text-sky-400 leading-tight">
+            <span id="live-carbs">0</span> <span class="text-[10px] font-semibold">g</span>
+          </div>
+        </div>
+        <div class="bg-rose-500/15 border border-rose-500/30 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] uppercase tracking-wide text-rose-300 font-semibold">Fett</div>
+          <div class="text-sm sm:text-base font-extrabold text-rose-400 leading-tight">
+            <span id="live-fat">0</span> <span class="text-[10px] font-semibold">g</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zusatzwerte: Zucker & Ballaststoffe -->
+      <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-800/90 text-[11px] text-slate-300 px-1">
+        <div>Zucker: <strong id="live-sugar" class="text-white">0 g</strong></div>
+        <div>Zutaten: <strong id="live-count" class="text-white">0</strong></div>
+        <div>Ballaststoffe: <strong id="live-fiber" class="text-white">0 g</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HAUPTINHALT                                                           -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 pb-24">
+    <div id="app-content" class="max-w-3xl mx-auto px-3.5 sm:px-5 py-4">
+      <!-- Dynamisch gerenderte Views -->
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ANDROID BOTTOM NAVIGATION BAR (1-Klick-Wechsel)                       -->
+  <!-- ===================================================================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 select-none">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-0.5 px-1.5 py-1.5">
+      <button data-tab="home" onclick="window.app.navigate('home')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95">
+        <i class="fa-solid fa-house text-base mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px] font-semibold leading-none">Start</span>
+      </button>
+      <button data-tab="foods" onclick="window.app.navigate('foods')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95">
+        <i class="fa-solid fa-apple-whole text-base mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px] font-semibold leading-none">Lebensmittel</span>
+      </button>
+      <button data-tab="builder" onclick="window.app.navigate('builder')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95">
+        <div id="nav-builder-pill" class="w-9 h-7 rounded-xl bg-emerald-500 text-white flex items-center justify-center mb-0.5 shadow-sm shadow-emerald-500/30">
+          <i class="fa-solid fa-plus text-sm"></i>
+        </div>
+        <span class="text-[10px] sm:text-[11px] font-bold leading-none">Shake Bau</span>
+      </button>
+      <button data-tab="shakes" onclick="window.app.navigate('shakes')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95">
+        <i class="fa-solid fa-Glass-water fa-bottle-water text-base mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px] font-semibold leading-none">Meine Shakes</span>
+      </button>
+      <button data-tab="diary" onclick="window.app.navigate('diary')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95">
+        <i class="fa-solid fa-calendar-check text-base mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px] font-semibold leading-none">Tag</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- UNIVERSELLES MODAL (Lebensmittel-Editor, Zutaten-Auswahl, Dialoge)    -->
+  <!-- ===================================================================== -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-panel" class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl animate-view">
+      <!-- Dynamischer Modal-Inhalt -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST-BENACHRICHTIGUNGEN                                              -->
+  <!-- ===================================================================== -->
+  <div id="toast-area" class="fixed top-16 inset-x-0 z-50 flex flex-col items-center gap-2 pointer-events-none px-4"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APP-LOGIK, BILD-ENGINE, INDEXEDDB & FIREBASE FIRESTORE PERSISTENZ     -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* ---------------------------------------------------------------------
+       1. HILFSFUNKTIONEN FÜR FORMATIERUNG & EXAKTE MATHEMATIK
+       --------------------------------------------------------------------- */
+
+    // Wandelt Komma- oder Punkt-Eingaben zuverlässig in eine Dezimalzahl um
+    function parseNum(val, fallback = 0) {
+      if (val === null || val === undefined || val === '') return fallback;
+      const cleaned = String(val).replace(',', '.').trim();
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) && num >= 0 ? num : fallback;
+    }
+
+    // Formatiert Zahlen auf Deutsch mit Komma (z. B. 37,5 oder 588)
+    function fmt(num, decimals = 1) {
+      const n = Number(num) || 0;
+      const rounded = Math.round(n * Math.pow(10, decimals)) / Math.pow(10, decimals);
+      if (Number.isInteger(rounded)) return String(rounded);
+      return rounded.toFixed(decimals).replace('.', ',');
+    }
+
+    // Heutiges Datum als YYYY-MM-DD
+    function getTodayISO() {
+      const d = new Date();
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    // Formatiert YYYY-MM-DD lesbar auf Deutsch
+    function formatDateLabel(isoDate) {
+      const today = getTodayISO();
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const formatted = dateObj.toLocaleDateString('de-CH', {
+        weekday: 'short',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+      if (isoDate === today) return `Heute • ${formatted}`;
+      return formatted;
+    }
+
+    // HTML-Escaping gegen fehlerhafte Sonderzeichen in Eingaben
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /* ---------------------------------------------------------------------
+       2. CLIENTSEITIGE BILD-ENGINE (CANVAS KOMPRIMIERUNG & PLATZHALTER)
+       --------------------------------------------------------------------- */
+
+    // Erzeugt beim ersten Start ein hochwertiges Produkt-Bild auf Canvas-Basis
+    function createProductGraphic(emoji, title, bgHex1, bgHex2) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 240;
+        canvas.height = 240;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 240, 240);
+        grad.addColorStop(0, bgHex1);
+        grad.addColorStop(1, bgHex2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 240, 240);
+
+        // Dekorativer Lichtkreis
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.beginPath();
+        ctx.arc(190, 50, 85, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Emoji-Symbol in der Mitte
+        ctx.font = '88px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(emoji, 120, 108);
+
+        // Kurzer Label-Balken unten
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(0, 188, 240, 52);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText(title.slice(0, 16), 120, 215);
+
+        return canvas.toDataURL('image/jpeg', 0.82);
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // Erzeugt einen neutralen Platzhalter, falls der Nutzer das Bild eines Lebensmittels löscht
+    function getEmptyFoodPlaceholder(name = '') {
+      const letter = (name.trim()[0] || '?').toUpperCase();
+      return createProductGraphic('🥗', letter, '#334155', '#1e293b');
+    }
+
+    // Komprimiert ein aus der Android-Galerie gewähltes Foto auf max. 360x360 px JPEG
+    function compressGalleryImage(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('Bitte wähle eine gültige Bilddatei aus.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Bild konnte nicht gelesen werden.'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Bildformat wird nicht unterstützt.'));
+          img.onload = () => {
+            const maxDim = 360;
+            const canvas = document.createElement('canvas');
+            canvas.width = maxDim;
+            canvas.height = maxDim;
+            const ctx = canvas.getContext('2d');
+
+            // Quadratischer Center-Crop für einheitliche, saubere Lebensmittel-Karten
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, maxDim, maxDim);
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, maxDim, maxDim);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            resolve(dataUrl);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* ---------------------------------------------------------------------
+       3. INITIALE BEISPIEL-DATENBANK (NUR BEIM ALLERERSTEN START)
+       --------------------------------------------------------------------- */
+    function buildStarterFoods() {
+      return [
+        {
+          id: 'food_erdnussbutter',
+          name: 'Erdnussbutter Creamy',
+          brand: 'Natur / 100% Erdnuss',
+          unit: 'g',
+          kcal: 588,
+          protein: 25,
+          carbs: 20,
+          fat: 50,
+          sugar: 6,
+          fiber: 8,
+          image: createProductGraphic('🥜', 'Erdnussbutter', '#b45309', '#78350f'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_haferflocken',
+          name: 'Zarte Haferflocken',
+          brand: 'Vollkorn',
+          unit: 'g',
+          kcal: 372,
+          protein: 13.5,
+          carbs: 58.7,
+          fat: 7,
+          sugar: 0.7,
+          fiber: 10,
+          image: createProductGraphic('🌾', 'Haferflocken', '#d97706', '#92400e'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_whey',
+          name: 'Proteinpulver Designer Whey',
+          brand: 'ESN',
+          unit: 'g',
+          kcal: 378,
+          protein: 78,
+          carbs: 5.2,
+          fat: 4.8,
+          sugar: 3.8,
+          fiber: 0.5,
+          image: createProductGraphic('💪', 'Whey Protein', '#059669', '#064e3b'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_vollmilch',
+          name: 'Vollmilch 3,5%',
+          brand: 'Schweizer Milch',
+          unit: 'ml',
+          kcal: 65,
+          protein: 3.3,
+          carbs: 4.8,
+          fat: 3.6,
+          sugar: 4.8,
+          fiber: 0,
+          image: createProductGraphic('🥛', 'Vollmilch', '#0284c7', '#1e3a8a'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_banane',
+          name: 'Banane (geschält)',
+          brand: 'Frischfrucht',
+          unit: 'g',
+          kcal: 89,
+          protein: 1.1,
+          carbs: 22.8,
+          fat: 0.3,
+          sugar: 12.2,
+          fiber: 2.6,
+          image: createProductGraphic('🍌', 'Banane', '#eab308', '#a16207'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_mandeln',
+          name: 'Mandeln naturbelassen',
+          brand: 'Nusskern',
+          unit: 'g',
+          kcal: 579,
+          protein: 21.2,
+          carbs: 21.6,
+          fat: 49.9,
+          sugar: 4.4,
+          fiber: 12.5,
+          image: createProductGraphic('🌰', 'Mandeln', '#9a3412', '#431407'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_magerquark',
+          name: 'Magerquark',
+          brand: 'High Protein',
+          unit: 'g',
+          kcal: 67,
+          protein: 12.2,
+          carbs: 3.9,
+          fat: 0.3,
+          sugar: 3.9,
+          fiber: 0,
+          image: createProductGraphic('🥣', 'Magerquark', '#2563eb', '#1e3a8a'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_joghurt',
+          name: 'Griechischer Joghurt Natur',
+          brand: 'Klassisch 10%',
+          unit: 'g',
+          kcal: 133,
+          protein: 6.4,
+          carbs: 4.2,
+          fat: 10,
+          sugar: 4.2,
+          fiber: 0,
+          image: createProductGraphic('🍦', 'Joghurt', '#0891b2', '#164e63'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_olivenoel',
+          name: 'Olivenöl Extra Vergine',
+          brand: 'Kaltgepresst',
+          unit: 'ml',
+          kcal: 824,
+          protein: 0,
+          carbs: 0,
+          fat: 91.6,
+          sugar: 0,
+          fiber: 0,
+          image: createProductGraphic('🫒', 'Olivenöl', '#65a30d', '#365314'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_cashews',
+          name: 'Cashewkerne',
+          brand: 'Natur',
+          unit: 'g',
+          kcal: 553,
+          protein: 18.2,
+          carbs: 30.2,
+          fat: 43.9,
+          sugar: 5.9,
+          fiber: 3.3,
+          image: createProductGraphic('🥜', 'Cashewkerne', '#ca8a04', '#713f12'),
+          updatedAt: Date.now()
+        },
+        {
+          id: 'food_ei',
+          name: 'Hühnerei (Vollei)',
+          brand: 'Freiland',
+          unit: 'g',
+          kcal: 143,
+          protein: 12.6,
+          carbs: 0.7,
+          fat: 9.5,
+          sugar: 0.7,
+          fiber: 0,
+          image: createProductGraphic('🥚', 'Ei (in g)', '#f59e0b', '#b45309'),
+          updatedAt: Date.now()
+        }
+      ];
+    }
+
+    function buildStarterShakes() {
+      return [
+        {
+          id: 'shake_masseshake_1',
+          name: 'Mein Masseshake',
+          items: [
+            { foodId: 'food_erdnussbutter', amount: 150 },
+            { foodId: 'food_haferflocken', amount: 160 },
+            { foodId: 'food_whey', amount: 20 },
+            { foodId: 'food_vollmilch', amount: 400 },
+            { foodId: 'food_banane', amount: 120 },
+            { foodId: 'food_mandeln', amount: 20 }
+          ],
+          updatedAt: Date.now()
+        }
+      ];
+    }
+
+    /* ---------------------------------------------------------------------
+       4. DAUERHAFTE LOKALE DATENBANK (INDEXEDDB) ALS SOFORT-PERSISTENZ
+          Speichert beliebig grosse Bild-Datenbanken dauerhaft auf dem Gerät!
+       --------------------------------------------------------------------- */
+    const IDB_NAME = 'ShakeLabPermanentDB_v1';
+    const IDB_VERSION = 1;
+
+    class LocalPermanentStore {
+      constructor() {
+        this.dbPromise = this.init();
+      }
+
+      init() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) {
+            resolve(null);
+            return;
+          }
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('foods')) db.createObjectStore('foods', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('shakes')) db.createObjectStore('shakes', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('diary')) db.createObjectStore('diary', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async getAll(storeName) {
+        const db = await this.dbPromise;
+        if (!db) return [];
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readonly');
+            const store = tx.objectStore(storeName);
+            const req = store.getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch {
+            resolve([]);
+          }
+        });
+      }
+
+      async put(storeName, item) {
+        const db = await this.dbPromise;
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(item);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+
+      async remove(storeName, id) {
+        const db = await this.dbPromise;
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(id);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+
+      async getMeta(key) {
+        const db = await this.dbPromise;
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('meta', 'readonly');
+            const req = tx.objectStore('meta').get(key);
+            req.onsuccess = () => resolve(req.result ? req.result.value : null);
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+
+      async setMeta(key, value) {
+        return this.put('meta', { key, value });
+      }
+    }
+
+    const localDB = new LocalPermanentStore();
+
+    /* ---------------------------------------------------------------------
+       5. ZENTRALE APP-KLASSE & STATE MANAGEMENT (INKL. FIRESTORE SYNC)
+       --------------------------------------------------------------------- */
+    class NutritionShakeApp {
+      constructor() {
+        this.currentTab = 'home';
+        this.foods = [];
+        this.shakes = [];
+        this.diaryEntries = []; // { id, date: 'YYYY-MM-DD', shakeId, nameSnapshot, totalsSnapshot, createdAt }
+        this.goals = { kcal: 3000, protein: 180 };
+
+        // Such- & Filter-Zustände
+        this.foodSearchQuery = '';
+        this.pickerSearchQuery = '';
+        this.selectedDate = getTodayISO();
+
+        // Aktueller Shake im Bereich «Shake erstellen»
+        this.builder = {
+          editingShakeId: null, // null = Neuer Shake, sonst ID eines gespeicherten Shakes
+          name: '',
+          items: [] // Array von { uid, foodId, amount, snapshotFood }
+        };
+
+        // Temporärer Bild-State im Lebensmittel-Editor-Modal
+        this.editorImageTemp = null;
+        this.editorHasCustomImage = false;
+
+        // Firebase Referenzen
+        this.fbDb = null;
+        this.fbUser = null;
+        this.appId = typeof __app_id !== 'undefined' ? __app_id : 'default-shake-app';
+
+        this.bootstrap();
+      }
+
+      async bootstrap() {
+        // Theme initialisieren
+        const savedTheme = await localDB.getMeta('theme');
+        if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+        this.refreshThemeIcon();
+
+        // 1. Sofortiges Laden aus lokaler IndexedDB
+        const [storedFoods, storedShakes, storedDiary, storedGoals, seededFlag, savedDraft] = await Promise.all([
+          localDB.getAll('foods'),
+          localDB.getAll('shakes'),
+          localDB.getAll('diary'),
+          localDB.getMeta('goals'),
+          localDB.getMeta('seeded_v1'),
+          localDB.getMeta('builder_draft')
+        ]);
+
+        if (storedGoals) this.goals = storedGoals;
+        if (savedDraft && Array.isArray(savedDraft.items)) {
+          this.builder = savedDraft;
+        }
+
+        if (!seededFlag && storedFoods.length === 0 && storedShakes.length === 0) {
+          // Erststart: Beispiel-Lebensmittel und Masseshake anlegen
+          const starterFoods = buildStarterFoods();
+          const starterShakes = buildStarterShakes();
+          this.foods = starterFoods;
+          this.shakes = starterShakes;
+          for (const f of starterFoods) await localDB.put('foods', f);
+          for (const s of starterShakes) await localDB.put('shakes', s);
+          await localDB.setMeta('seeded_v1', true);
+        } else {
+          this.foods = storedFoods;
+          this.shakes = storedShakes;
+          this.diaryEntries = storedDiary;
+        }
+
+        this.sortCollections();
+        this.navigate('home');
+
+        // 2. Parallele Cloud-Synchronisation via Firebase Firestore (falls konfiguriert)
+        await this.initFirestoreSync();
+      }
+
+      async initFirestoreSync() {
+        try {
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            this.setSyncStatus('Gerätespeicher aktiv', 'emerald');
+            return;
+          }
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          this.fbDb = getFirestore(app);
+
+          // Regel 3: Erst authentifizieren, dann Firestore nutzen
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          this.fbUser = auth.currentUser;
+          if (!this.fbUser) return;
+
+          const uid = this.fbUser.uid;
+          this.setSyncStatus('Cloud & lokal synchron', 'emerald');
+
+          // Lokale Erstdaten in Cloud spiegeln, falls Cloud noch leer ist
+          const foodsCol = collection(this.fbDb, 'artifacts', this.appId, 'users', uid, 'foods');
+          const shakesCol = collection(this.fbDb, 'artifacts', this.appId, 'users', uid, 'shakes');
+          const diaryCol = collection(this.fbDb, 'artifacts', this.appId, 'users', uid, 'diary');
+          const settingsDoc = doc(this.fbDb, 'artifacts', this.appId, 'users', uid, 'settings', 'preferences');
+
+          let initialFoodsSynced = false;
+          onSnapshot(foodsCol, async (snap) => {
+            if (snap.empty && !initialFoodsSynced && this.foods.length > 0) {
+              initialFoodsSynced = true;
+              for (const f of this.foods) {
+                await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', uid, 'foods', f.id), f);
+              }
+              return;
+            }
+            initialFoodsSynced = true;
+            if (!snap.empty) {
+              const cloudFoods = [];
+              snap.forEach((d) => cloudFoods.push(d.data()));
+              this.foods = cloudFoods;
+              for (const f of cloudFoods) await localDB.put('foods', f);
+              this.sortCollections();
+              this.renderCurrentView(false);
+            }
+          }, () => {
+            this.setSyncStatus('Lokal gespeichert', 'amber');
+          });
+
+          let initialShakesSynced = false;
+          onSnapshot(shakesCol, async (snap) => {
+            if (snap.empty && !initialShakesSynced && this.shakes.length > 0) {
+              initialShakesSynced = true;
+              for (const s of this.shakes) {
+                await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', uid, 'shakes', s.id), s);
+              }
+              return;
+            }
+            initialShakesSynced = true;
+            if (!snap.empty) {
+              const cloudShakes = [];
+              snap.forEach((d) => cloudShakes.push(d.data()));
+              this.shakes = cloudShakes;
+              for (const s of cloudShakes) await localDB.put('shakes', s);
+              this.sortCollections();
+              this.renderCurrentView(false);
+            }
+          }, () => {});
+
+          onSnapshot(diaryCol, async (snap) => {
+            if (!snap.empty) {
+              const cloudDiary = [];
+              snap.forEach((d) => cloudDiary.push(d.data()));
+              this.diaryEntries = cloudDiary;
+              for (const entry of cloudDiary) await localDB.put('diary', entry);
+              this.sortCollections();
+              if (this.currentTab === 'diary' || this.currentTab === 'home') {
+                this.renderCurrentView(false);
+              }
+            }
+          }, () => {});
+
+          onSnapshot(settingsDoc, async (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data.goals) {
+                this.goals = data.goals;
+                await localDB.setMeta('goals', this.goals);
+                if (this.currentTab === 'diary' || this.currentTab === 'home') {
+                  this.renderCurrentView(false);
+                }
+              }
+            }
+          }, () => {});
+
+        } catch (err) {
+          this.setSyncStatus('Lokal gespeichert', 'emerald');
+        }
+      }
+
+      setSyncStatus(label, color = 'emerald') {
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-text');
+        if (txt) txt.textContent = label;
+        if (dot) {
+          dot.className = `w-2 h-2 rounded-full ${color === 'emerald' ? 'bg-emerald-500' : 'bg-amber-500'}`;
+        }
+      }
+
+      sortCollections() {
+        this.foods.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de-CH'));
+        this.shakes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        this.diaryEntries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      }
+
+      /* -------------------------------------------------------------------
+         DATEN-SPEICHERMETHODEN (SPEICHERN SOFORT LOKAL + IN FIRESTORE)
+         ------------------------------------------------------------------- */
+      async persistFood(food) {
+        const idx = this.foods.findIndex((f) => f.id === food.id);
+        if (idx >= 0) this.foods[idx] = food;
+        else this.foods.push(food);
+        this.sortCollections();
+
+        await localDB.put('foods', food);
+        await localDB.setMeta('seeded_v1', true);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'foods', food.id), food);
+          } catch {}
+        }
+      }
+
+      async removeFood(foodId) {
+        this.foods = this.foods.filter((f) => f.id !== foodId);
+        await localDB.remove('foods', foodId);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await deleteDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'foods', foodId));
+          } catch {}
+        }
+      }
+
+      async persistShake(shake) {
+        const idx = this.shakes.findIndex((s) => s.id === shake.id);
+        if (idx >= 0) this.shakes[idx] = shake;
+        else this.shakes.unshift(shake);
+        this.sortCollections();
+
+        await localDB.put('shakes', shake);
+        await localDB.setMeta('seeded_v1', true);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'shakes', shake.id), shake);
+          } catch {}
+        }
+      }
+
+      async removeShake(shakeId) {
+        this.shakes = this.shakes.filter((s) => s.id !== shakeId);
+        await localDB.remove('shakes', shakeId);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await deleteDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'shakes', shakeId));
+          } catch {}
+        }
+      }
+
+      async persistDiaryEntry(entry) {
+        this.diaryEntries.unshift(entry);
+        await localDB.put('diary', entry);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'diary', entry.id), entry);
+          } catch {}
+        }
+      }
+
+      async removeDiaryEntry(entryId) {
+        this.diaryEntries = this.diaryEntries.filter((e) => e.id !== entryId);
+        await localDB.remove('diary', entryId);
+
+        if (this.fbDb && this.fbUser) {
+          try {
+            await deleteDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'diary', entryId));
+          } catch {}
+        }
+      }
+
+      async persistBuilderDraft() {
+        await localDB.setMeta('builder_draft', this.builder);
+      }
+
+      async persistGoals(newGoals) {
+        this.goals = newGoals;
+        await localDB.setMeta('goals', newGoals);
+        if (this.fbDb && this.fbUser) {
+          try {
+            await setDoc(doc(this.fbDb, 'artifacts', this.appId, 'users', this.fbUser.uid, 'settings', 'preferences'), { goals: newGoals }, { merge: true });
+          } catch {}
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         EXAKTE NÄHRWERTBERECHNUNG (IMMER ANHAND VON GRAMM / MILLILITER)
+         Formel: Wert = (Menge / 100) * Wert_pro_100
+         ------------------------------------------------------------------- */
+      getFoodById(foodId, fallbackSnapshot = null) {
+        return this.foods.find((f) => f.id === foodId) || fallbackSnapshot || null;
+      }
+
+      calculateItemMacros(food, amountGramsOrMl) {
+        const amount = Math.max(0, parseNum(amountGramsOrMl, 0));
+        if (!food) {
+          return { amount, kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0 };
+        }
+        const factor = amount / 100;
+        return {
+          amount,
+          kcal: factor * parseNum(food.kcal, 0),
+          protein: factor * parseNum(food.protein, 0),
+          carbs: factor * parseNum(food.carbs, 0),
+          fat: factor * parseNum(food.fat, 0),
+          sugar: factor * parseNum(food.sugar, 0),
+          fiber: factor * parseNum(food.fiber, 0)
+        };
+      }
+
+      calculateShakeTotals(items = []) {
+        const totals = {
+          kcal: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+          sugar: 0,
+          fiber: 0,
+          totalWeight: 0,
+          validItemsCount: 0
+        };
+
+        for (const item of items) {
+          const food = this.getFoodById(item.foodId, item.snapshotFood);
+          if (!food) continue;
+          const m = this.calculateItemMacros(food, item.amount);
+          totals.kcal += m.kcal;
+          totals.protein += m.protein;
+          totals.carbs += m.carbs;
+          totals.fat += m.fat;
+          totals.sugar += m.sugar;
+          totals.fiber += m.fiber;
+          totals.totalWeight += m.amount;
+          totals.validItemsCount += 1;
+        }
+        return totals;
+      }
+
+      calculateDayTotals(isoDate) {
+        const entries = this.diaryEntries.filter((e) => e.date === isoDate);
+        const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, count: entries.length };
+
+        for (const entry of entries) {
+          // Falls der Original-Shake noch existiert, immer aktuell berechnen, sonst Snapshot nutzen
+          const liveShake = this.shakes.find((s) => s.id === entry.shakeId);
+          const t = liveShake ? this.calculateShakeTotals(liveShake.items) : (entry.totalsSnapshot || {});
+          sum.kcal += parseNum(t.kcal, 0);
+          sum.protein += parseNum(t.protein, 0);
+          sum.carbs += parseNum(t.carbs, 0);
+          sum.fat += parseNum(t.fat, 0);
+          sum.sugar += parseNum(t.sugar, 0);
+          sum.fiber += parseNum(t.fiber, 0);
+        }
+        return sum;
+      }
+
+      /* -------------------------------------------------------------------
+         THEME & NAVIGATION
+         ------------------------------------------------------------------- */
+      async toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        await localDB.setMeta('theme', isDark ? 'dark' : 'light');
+        this.refreshThemeIcon();
+      }
+
+      refreshThemeIcon() {
+        const icon = document.getElementById('theme-icon');
+        if (!icon) return;
+        const isDark = document.documentElement.classList.contains('dark');
+        icon.className = isDark ? 'fa-solid fa-sun text-sm text-amber-400' : 'fa-solid fa-moon text-sm text-slate-700';
+      }
+
+      navigate(tab) {
+        this.currentTab = tab;
+        const subtitles = {
+          home: 'Übersicht & Schnellzugriff',
+          foods: `Lebensmittel-Datenbank (${this.foods.length})`,
+          builder: this.builder.editingShakeId ? 'Gespeicherten Shake bearbeiten' : 'Neuen Shake zusammenstellen',
+          shakes: `Meine gespeicherten Shakes (${this.shakes.length})`,
+          diary: 'Tagesübersicht & Konsum'
+        };
+        const subEl = document.getElementById('header-subtitle');
+        if (subEl) subEl.textContent = subtitles[tab] || 'Muskelaufbau & Ernährung';
+
+        // Sticky Live-Nährwertleiste nur bei Shake-Erstellung einblenden
+        const liveBar = document.getElementById('live-nutrition-bar');
+        if (liveBar) {
+          if (tab === 'builder') {
+            liveBar.classList.remove('hidden');
+            this.updateLiveNutritionBar();
+          } else {
+            liveBar.classList.add('hidden');
+          }
+        }
+
+        // Bottom-Nav Aktivstatus aktualisieren
+        document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
+          const isActive = btn.dataset.tab === tab;
+          if (btn.dataset.tab === 'builder') {
+            btn.className = `bottom-nav-btn flex flex-col items-center justify-center py-1 rounded-2xl transition active:scale-95 ${
+              isActive ? 'text-emerald-500' : 'text-slate-500 dark:text-slate-400'
+            }`;
+          } else {
+            btn.className = `bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95 ${
+              isActive
+                ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`;
+          }
+        });
+
+        this.renderCurrentView(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      renderCurrentView(animate = true) {
+        const container = document.getElementById('app-content');
+        if (!container) return;
+
+        if (this.currentTab === 'home') container.innerHTML = this.renderHomeView();
+        else if (this.currentTab === 'foods') container.innerHTML = this.renderFoodsView();
+        else if (this.currentTab === 'builder') {
+          container.innerHTML = this.renderBuilderView();
+          this.updateLiveNutritionBar();
+        } else if (this.currentTab === 'shakes') container.innerHTML = this.renderShakesView();
+        else if (this.currentTab === 'diary') container.innerHTML = this.renderDiaryView();
+
+        if (animate) {
+          container.classList.remove('animate-view');
+          void container.offsetWidth;
+          container.classList.add('animate-view');
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         TOAST & MODAL SYSTEM (KEIN alert() / confirm())
+         ------------------------------------------------------------------- */
+      toast(message, type = 'success') {
+        const area = document.getElementById('toast-area');
+        if (!area) return;
+        const colors = {
+          success: 'bg-emerald-600 text-white shadow-emerald-600/30',
+          info: 'bg-slate-800 text-white shadow-slate-900/40',
+          error: 'bg-rose-600 text-white shadow-rose-600/30'
+        };
+        const icons = {
+          success: 'fa-circle-check',
+          info: 'fa-circle-info',
+          error: 'fa-triangle-exclamation'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-lg ${colors[type] || colors.success} animate-view`;
+        el.innerHTML = `<i class="fa-solid ${icons[type] || icons.success}"></i><span>${esc(message)}</span>`;
+        area.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2400);
+      }
+
+      openModal(htmlContent) {
+        const overlay = document.getElementById('modal-overlay');
+        const panel = document.getElementById('modal-panel');
+        if (!overlay || !panel) return;
+        panel.innerHTML = htmlContent;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        overlay.onclick = (e) => {
+          if (e.target === overlay) this.closeModal();
+        };
+      }
+
+      closeModal() {
+        const overlay = document.getElementById('modal-overlay');
+        if (!overlay) return;
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+
+      confirmAction({ title, message, confirmLabel = 'Löschen', danger = true, onConfirm }) {
+        this.openModal(`
+          <div class="p-6">
+            <div class="w-12 h-12 rounded-2xl ${danger ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'} flex items-center justify-center mb-4">
+              <i class="fa-solid ${danger ? 'fa-trash-can' : 'fa-circle-question'} text-xl"></i>
+            </div>
+            <h3 class="text-lg font-extrabold mb-1.5">${esc(title)}</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">${esc(message)}</p>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="window.app.closeModal()" class="py-3 px-4 rounded-2xl font-semibold text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 active:scale-95 transition">
+                Abbrechen
+              </button>
+              <button id="modal-confirm-btn" class="py-3 px-4 rounded-2xl font-bold text-sm ${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white shadow-md active:scale-95 transition">
+                ${esc(confirmLabel)}
+              </button>
+            </div>
+          </div>
+        `);
+        const btn = document.getElementById('modal-confirm-btn');
+        if (btn) {
+          btn.onclick = async () => {
+            this.closeModal();
+            await onConfirm();
+          };
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         VIEW 1: STARTSEITE (DASHBOARD & 4 HAUPTBEREICHE)
+         ------------------------------------------------------------------- */
+      renderHomeView() {
+        const todayISO = getTodayISO();
+        const todayStats = this.calculateDayTotals(todayISO);
+        const kcalPct = Math.min(100, Math.round((todayStats.kcal / Math.max(1, this.goals.kcal)) * 100));
+        const protPct = Math.min(100, Math.round((todayStats.protein / Math.max(1, this.goals.protein)) * 100));
+
+        const recentShakes = this.shakes.slice(0, 3);
+
+        return `
+          <div class="space-y-4">
+            <!-- Hero Schnellstart-Karte -->
+            <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 text-white p-5 shadow-lg border border-slate-800">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 mb-2">
+                    Muskelaufbau & Shakes
+                  </span>
+                  <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+                    Dein persönlicher Shake-Baukasten
+                  </h2>
+                  <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                    Alle Zutaten exakt auf Gramm & Milliliter berechnet – dauerhaft gespeichert.
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <button onclick="window.app.startNewShake()" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-md shadow-emerald-500/25 active:scale-95 transition">
+                  <i class="fa-solid fa-plus"></i>
+                  <span>Neuen Shake erstellen</span>
+                </button>
+                <button onclick="window.app.openFoodModal()" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 active:scale-95 transition">
+                  <i class="fa-solid fa-camera"></i>
+                  <span>Neues Lebensmittel</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Hauptbereiche als grosse Touch-Karten -->
+            <div class="grid grid-cols-2 gap-3">
+              <!-- 1. Lebensmittel -->
+              <button onclick="window.app.navigate('foods')" class="text-left p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 active:scale-[0.98] transition">
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mb-3">
+                  <i class="fa-solid fa-apple-whole text-lg"></i>
+                </div>
+                <div class="font-extrabold text-base">Lebensmittel</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${this.foods.length} gespeichert • pro 100 g/ml
+                </div>
+              </button>
+
+              <!-- 2. Shake erstellen -->
+              <button onclick="window.app.navigate('builder')" class="text-left p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 active:scale-[0.98] transition">
+                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-3">
+                  <i class="fa-solid fa-blender text-lg"></i>
+                </div>
+                <div class="font-extrabold text-base">Shake erstellen</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${this.builder.items.length > 0 ? `${this.builder.items.length} Zutaten aktiv` : 'Live-Nährwertrechner'}
+                </div>
+              </button>
+
+              <!-- 3. Meine gespeicherten Shakes -->
+              <button onclick="window.app.navigate('shakes')" class="text-left p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 active:scale-[0.98] transition">
+                <div class="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-500 flex items-center justify-center mb-3">
+                  <i class="fa-solid fa-bottle-water text-lg"></i>
+                </div>
+                <div class="font-extrabold text-base">Meine Shakes</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${this.shakes.length} gespeicherte Rezepte
+                </div>
+              </button>
+
+              <!-- 4. Tagesübersicht -->
+              <button onclick="window.app.navigate('diary')" class="text-left p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 active:scale-[0.98] transition">
+                <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center mb-3">
+                  <i class="fa-solid fa-calendar-check text-lg"></i>
+                </div>
+                <div class="font-extrabold text-base">Tagesübersicht</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Heute: ${fmt(todayStats.kcal, 0)} kcal • ${fmt(todayStats.protein)} g P
+                </div>
+              </button>
+            </div>
+
+            <!-- Kompakte Heute-Bilanz -->
+            <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="font-extrabold text-sm sm:text-base">Heutige Tagesbilanz</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${todayStats.count} Shake(s) heute eingetragen</p>
+                </div>
+                <button onclick="window.app.navigate('diary')" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 px-3 py-1.5 rounded-xl bg-emerald-500/10 active:scale-95 transition">
+                  Öffnen <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span class="text-slate-500 dark:text-slate-400">Kalorien</span>
+                    <span class="text-amber-500 font-bold">${fmt(todayStats.kcal, 0)} / ${this.goals.kcal} kcal</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full bg-amber-500 rounded-full transition-all" style="width:${kcalPct}%"></div>
+                  </div>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span class="text-slate-500 dark:text-slate-400">Protein</span>
+                    <span class="text-emerald-500 font-bold">${fmt(todayStats.protein)} / ${this.goals.protein} g</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${protPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Schnellzugriff auf gespeicherte Shakes -->
+            ${recentShakes.length > 0 ? `
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-1">
+                  <h3 class="font-extrabold text-sm sm:text-base">Schnellstart: Gespeicherte Shakes</h3>
+                  <button onclick="window.app.navigate('shakes')" class="text-xs font-bold text-emerald-500">Alle ansehen</button>
+                </div>
+                ${recentShakes.map((shake) => {
+                  const t = this.calculateShakeTotals(shake.items);
+                  return `
+                    <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shadow-sm">
+                      <div class="min-w-0 flex-1 cursor-pointer" onclick="window.app.editSavedShake('${shake.id}')">
+                        <div class="font-extrabold text-sm truncate">${esc(shake.name)}</div>
+                        <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                          <span class="font-bold text-amber-500">${fmt(t.kcal, 0)} kcal</span>
+                          <span class="font-bold text-emerald-500">${fmt(t.protein)} g Protein</span>
+                          <span class="text-slate-400">• ${shake.items.length} Zutaten</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="window.app.logShakeToDay('${shake.id}', '${todayISO}')" title="Heute trinken" class="px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-xs active:scale-95 transition">
+                          <i class="fa-solid fa-plus mr-1"></i>Heute
+                        </button>
+                        <button onclick="window.app.editSavedShake('${shake.id}')" title="Shake öffnen" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition">
+                          <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      /* -------------------------------------------------------------------
+         VIEW 2: LEBENSMITTEL-DATENBANK (MIT BILDERN, MARKEN & SUCHE)
+         ------------------------------------------------------------------- */
+      renderFoodsView() {
+        const q = this.foodSearchQuery.trim().toLowerCase();
+        const filtered = this.foods.filter((f) => {
+          if (!q) return true;
+          return (
+            (f.name || '').toLowerCase().includes(q) ||
+            (f.brand || '').toLowerCase().includes(q)
+          );
+        });
+
+        return `
+          <div class="space-y-4">
+            <!-- Kopfbereich & Button Neues Lebensmittel -->
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-extrabold">Lebensmittel</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Alle Werte exakt pro 100 g oder 100 ml</p>
+              </div>
+              <button onclick="window.app.openFoodModal()" class="flex items-center gap-2 py-2.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition">
+                <i class="fa-solid fa-plus"></i>
+                <span>Hinzufügen</span>
+              </button>
+            </div>
+
+            <!-- Live-Suchfeld nach Name & Marke -->
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                type="text"
+                id="food-search-input"
+                value="${esc(this.foodSearchQuery)}"
+                oninput="window.app.onFoodSearch(this.value)"
+                placeholder="Nach Lebensmittel oder Marke suchen..."
+                class="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium focus:outline-none focus:border-emerald-500"
+              />
+              ${this.foodSearchQuery ? `
+                <button onclick="window.app.onFoodSearch('')" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Liste der Lebensmittel -->
+            <div id="foods-list-container" class="space-y-2.5">
+              ${this.renderFoodCardsList(filtered)}
+            </div>
+          </div>
+        `;
+      }
+
+      renderFoodCardsList(list) {
+        if (list.length === 0) {
+          return `
+            <div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-box-open text-2xl"></i>
+              </div>
+              <div class="font-extrabold text-base">Keine Lebensmittel gefunden</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+                Lege jetzt dein erstes eigenes Lebensmittel mit Marke, Bild und Nährwerten an.
+              </p>
+              <button onclick="window.app.openFoodModal()" class="py-2.5 px-5 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
+                + Lebensmittel anlegen
+              </button>
+            </div>
+          `;
+        }
+
+        return list.map((f) => {
+          const imgSrc = f.image || getEmptyFoodPlaceholder(f.name);
+          const unitLabel = f.unit === 'ml' ? '100 ml' : '100 g';
+          const hasOptional = (f.sugar !== undefined && f.sugar !== null && f.sugar !== '') || (f.fiber !== undefined && f.fiber !== null && f.fiber !== '');
+
+          return `
+            <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-start gap-3.5">
+              <!-- Gespeichertes Lebensmittel-Bild -->
+              <img
+                src="${imgSrc}"
+                alt="${esc(f.name)}"
+                onclick="window.app.openFoodModal('${f.id}')"
+                class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer"
+              />
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-extrabold text-sm sm:text-base leading-snug truncate">${esc(f.name)}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 truncate">${esc(f.brand || 'Ohne Marke')}</span>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">pro ${unitLabel}</span>
+                    </div>
+                  </div>
+
+                  <!-- Bearbeiten & Löschen -->
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="window.app.openFoodModal('${f.id}')" title="Bearbeiten" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition">
+                      <i class="fa-solid fa-pen text-xs"></i>
+                    </button>
+                    <button onclick="window.app.confirmDeleteFood('${f.id}')" title="Löschen" class="w-8 h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center justify-center active:scale-95 transition">
+                      <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Makronährwerte pro 100 g / 100 ml -->
+                <div class="grid grid-cols-4 gap-1.5 mt-2.5 text-center">
+                  <div class="rounded-xl bg-amber-500/10 py-1 px-1">
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400">kcal</div>
+                    <div class="text-xs font-extrabold text-amber-600 dark:text-amber-400">${fmt(f.kcal)}</div>
+                  </div>
+                  <div class="rounded-xl bg-emerald-500/10 py-1 px-1">
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400">Protein</div>
+                    <div class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">${fmt(f.protein)} g</div>
+                  </div>
+                  <div class="rounded-xl bg-sky-500/10 py-1 px-1">
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400">KH</div>
+                    <div class="text-xs font-extrabold text-sky-600 dark:text-sky-400">${fmt(f.carbs)} g</div>
+                  </div>
+                  <div class="rounded-xl bg-rose-500/10 py-1 px-1">
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400">Fett</div>
+                    <div class="text-xs font-extrabold text-rose-600 dark:text-rose-400">${fmt(f.fat)} g</div>
+                  </div>
+                </div>
+
+                ${hasOptional ? `
+                  <div class="flex items-center justify-between mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Zucker: <strong>${fmt(f.sugar || 0)} g</strong> · Ballastst.: <strong>${fmt(f.fiber || 0)} g</strong></span>
+                    <button onclick="window.app.quickAddFoodToShake('${f.id}')" class="text-emerald-600 dark:text-emerald-400 font-bold hover:underline">
+                      + In Shake
+                    </button>
+                  </div>
+                ` : `
+                  <div class="flex justify-end mt-1.5">
+                    <button onclick="window.app.quickAddFoodToShake('${f.id}')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline">
+                      + In aktuellen Shake
+                    </button>
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      onFoodSearch(query) {
+        this.foodSearchQuery = query;
+        const listEl = document.getElementById('foods-list-container');
+        if (listEl) {
+          const q = query.trim().toLowerCase();
+          const filtered = this.foods.filter(
+            (f) => !q || (f.name || '').toLowerCase().includes(q) || (f.brand || '').toLowerCase().includes(q)
+          );
+          listEl.innerHTML = this.renderFoodCardsList(filtered);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         LEBENSMITTEL ERSTELLEN / BEARBEITEN + GALERIE-BILD-UPLOAD
+         ------------------------------------------------------------------- */
+      openFoodModal(foodId = null, autoAddToBuilder = false) {
+        const existing = foodId ? this.foods.find((f) => f.id === foodId) : null;
+        this.editorImageTemp = existing ? (existing.image || '') : '';
+        this.editorHasCustomImage = Boolean(this.editorImageTemp);
+
+        const previewImg = this.editorImageTemp || getEmptyFoodPlaceholder(existing ? existing.name : '?');
+        const unit = existing ? existing.unit : 'g';
+
+        this.openModal(`
+          <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="font-extrabold text-base sm:text-lg">
+              ${existing ? 'Lebensmittel bearbeiten' : 'Neues Lebensmittel speichern'}
+            </h3>
+            <button onclick="window.app.closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <form id="food-editor-form" class="p-5 space-y-4 overflow-y-auto no-scrollbar">
+            <!-- Bild-Bereich (Handy-Galerie Upload, Austauschen, Löschen) -->
+            <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+              <img
+                id="food-editor-preview"
+                src="${previewImg}"
+                alt="Vorschau"
+                class="w-20 h-20 rounded-2xl object-cover bg-slate-700 shrink-0 border border-slate-300 dark:border-slate-700"
+              />
+              <div class="flex-1 space-y-2">
+                <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Eigenes Produktbild</div>
+                <div class="flex flex-wrap gap-2">
+                  <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shadow-sm active:scale-95 transition">
+                    <i class="fa-solid fa-image"></i>
+                    <span id="food-img-btn-label">${this.editorHasCustomImage ? 'Bild ändern' : 'Aus Galerie wählen'}</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="window.app.handleFoodImageSelect(event)" />
+                  </label>
+                  <button
+                    type="button"
+                    id="food-img-remove-btn"
+                    onclick="window.app.clearFoodImageInEditor()"
+                    class="${this.editorHasCustomImage ? '' : 'hidden'} inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 font-bold text-xs active:scale-95 transition"
+                  >
+                    <i class="fa-solid fa-trash-can"></i> Bild löschen
+                  </button>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Wird dauerhaft zum Lebensmittel gespeichert.</p>
+              </div>
+            </div>
+
+            <!-- Name & Marke -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">Name des Lebensmittels *</label>
+                <input
+                  type="text"
+                  id="f-name"
+                  required
+                  value="${esc(existing ? existing.name : '')}"
+                  placeholder="z. B. Erdnussbutter, Ei, Banane"
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">Marke / Hersteller</label>
+                <input
+                  type="text"
+                  id="f-brand"
+                  value="${esc(existing ? existing.brand : '')}"
+                  placeholder="z. B. ESN, Migros, Coop, Myprotein"
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <!-- Bezugsmenge: 100 g oder 100 ml -->
+            <div>
+              <label class="block text-xs font-bold mb-1.5 text-slate-700 dark:text-slate-300">Bezugsmenge für Nährwerte *</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="f-unit" value="g" ${unit === 'g' ? 'checked' : ''} class="peer hidden" onchange="window.app.updateEditorUnitLabels('100 g')" />
+                  <div class="py-2.5 px-3 rounded-xl border text-center text-xs font-extrabold transition peer-checked:bg-emerald-500 peer-checked:text-slate-950 peer-checked:border-emerald-500 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
+                    <i class="fa-solid fa-weight-hanging mr-1"></i> pro 100 g (Gewicht)
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="f-unit" value="ml" ${unit === 'ml' ? 'checked' : ''} class="peer hidden" onchange="window.app.updateEditorUnitLabels('100 ml')" />
+                  <div class="py-2.5 px-3 rounded-xl border text-center text-xs font-extrabold transition peer-checked:bg-emerald-500 peer-checked:text-slate-950 peer-checked:border-emerald-500 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
+                    <i class="fa-solid fa-droplet mr-1"></i> pro 100 ml (Volumen)
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Pflicht-Nährwerte pro 100 g / 100 ml -->
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-500 mb-2">
+                Nährwerte pro <span id="editor-unit-hint">${unit === 'ml' ? '100 ml' : '100 g'}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-amber-500">Kalorien (kcal) *</label>
+                  <input type="text" inputmode="decimal" id="f-kcal" required value="${existing ? fmt(existing.kcal) : ''}" placeholder="z. B. 588" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-emerald-500">Protein (g) *</label>
+                  <input type="text" inputmode="decimal" id="f-protein" required value="${existing ? fmt(existing.protein) : ''}" placeholder="z. B. 25" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-sky-500">Kohlenhydrate (g) *</label>
+                  <input type="text" inputmode="decimal" id="f-carbs" required value="${existing ? fmt(existing.carbs) : ''}" placeholder="z. B. 20" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-rose-500">Fett (g) *</label>
+                  <input type="text" inputmode="decimal" id="f-fat" required value="${existing ? fmt(existing.fat) : ''}" placeholder="z. B. 50" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Optionale Nährwerte -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Zucker (g) – optional</label>
+                <input type="text" inputmode="decimal" id="f-sugar" value="${existing && existing.sugar !== undefined ? fmt(existing.sugar) : ''}" placeholder="z. B. 6" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Ballaststoffe (g) – optional</label>
+                <input type="text" inputmode="decimal" id="f-fiber" value="${existing && existing.fiber !== undefined ? fmt(existing.fiber) : ''}" placeholder="z. B. 8" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+
+            <!-- Speichern Button -->
+            <div class="pt-2 flex gap-2.5">
+              <button type="button" onclick="window.app.closeModal()" class="w-1/3 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-sm text-slate-700 dark:text-slate-300">
+                Abbrechen
+              </button>
+              <button type="submit" class="w-2/3 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition">
+                <i class="fa-solid fa-floppy-disk mr-1.5"></i> Dauerhaft speichern
+              </button>
+            </div>
+          </form>
+        `);
+
+        const form = document.getElementById('food-editor-form');
+        if (form) {
+          form.onsubmit = async (ev) => {
+            ev.preventDefault();
+            const name = document.getElementById('f-name').value.trim();
+            if (!name) {
+              this.toast('Bitte gib einen Namen ein.', 'error');
+              return;
+            }
+            const brand = document.getElementById('f-brand').value.trim();
+            const selectedUnitEl = document.querySelector('input[name="f-unit"]:checked');
+            const chosenUnit = selectedUnitEl ? selectedUnitEl.value : 'g';
+
+            const foodObj = {
+              id: existing ? existing.id : 'food_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+              name,
+              brand: brand || 'Eigene Angabe',
+              unit: chosenUnit,
+              kcal: parseNum(document.getElementById('f-kcal').value, 0),
+              protein: parseNum(document.getElementById('f-protein').value, 0),
+              carbs: parseNum(document.getElementById('f-carbs').value, 0),
+              fat: parseNum(document.getElementById('f-fat').value, 0),
+              sugar: parseNum(document.getElementById('f-sugar').value, 0),
+              fiber: parseNum(document.getElementById('f-fiber').value, 0),
+              image: this.editorHasCustomImage ? this.editorImageTemp : '',
+              updatedAt: Date.now()
+            };
+
+            await this.persistFood(foodObj);
+            this.closeModal();
+            this.toast(`«${foodObj.name}» gespeichert!`);
+
+            if (autoAddToBuilder) {
+              this.addFoodToBuilder(foodObj.id, 100);
+            } else {
+              this.renderCurrentView(false);
+            }
+          };
+        }
+      }
+
+      updateEditorUnitLabels(label) {
+        const el = document.getElementById('editor-unit-hint');
+        if (el) el.textContent = label;
+      }
+
+      async handleFoodImageSelect(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        try {
+          const compressedDataUrl = await compressGalleryImage(file);
+          this.editorImageTemp = compressedDataUrl;
+          this.editorHasCustomImage = true;
+
+          const preview = document.getElementById('food-editor-preview');
+          if (preview) preview.src = compressedDataUrl;
+          const btnLabel = document.getElementById('food-img-btn-label');
+          if (btnLabel) btnLabel.textContent = 'Bild ändern';
+          const rmBtn = document.getElementById('food-img-remove-btn');
+          if (rmBtn) rmBtn.classList.remove('hidden');
+
+          this.toast('Bild aus Galerie geladen');
+        } catch (err) {
+          this.toast(err.message || 'Fehler beim Bild-Upload', 'error');
+        }
+      }
+
+      clearFoodImageInEditor() {
+        this.editorImageTemp = '';
+        this.editorHasCustomImage = false;
+        const nameInput = document.getElementById('f-name');
+        const preview = document.getElementById('food-editor-preview');
+        if (preview) preview.src = getEmptyFoodPlaceholder(nameInput ? nameInput.value : '?');
+        const btnLabel = document.getElementById('food-img-btn-label');
+        if (btnLabel) btnLabel.textContent = 'Aus Galerie wählen';
+        const rmBtn = document.getElementById('food-img-remove-btn');
+        if (rmBtn) rmBtn.classList.add('hidden');
+      }
+
+      confirmDeleteFood(foodId) {
+        const f = this.foods.find((x) => x.id === foodId);
+        if (!f) return;
+        this.confirmAction({
+          title: 'Lebensmittel löschen?',
+          message: `Möchtest du «${f.name}» (${f.brand}) wirklich dauerhaft aus deiner Lebensmittel-Datenbank entfernen?`,
+          confirmLabel: 'Ja, löschen',
+          danger: true,
+          onConfirm: async () => {
+            await this.removeFood(foodId);
+            this.toast('Lebensmittel gelöscht', 'info');
+            this.renderCurrentView(false);
+          }
+        });
+      }
+
+      quickAddFoodToShake(foodId) {
+        const f = this.getFoodById(foodId);
+        if (!f) return;
+        const defaultAmount = f.unit === 'ml' ? 250 : 100;
+        this.builder.items.push({
+          uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          foodId: f.id,
+          amount: defaultAmount,
+          snapshotFood: { ...f }
+        });
+        this.persistBuilderDraft();
+        this.toast(`${defaultAmount} ${f.unit} ${f.name} zum Shake hinzugefügt!`);
+        this.navigate('builder');
+      }
+
+      /* -------------------------------------------------------------------
+         VIEW 3: SHAKE ERSTELLEN (INKL. EXAKTER GRAMM/ML EINGABE & LIVE-BAR)
+         ------------------------------------------------------------------- */
+      startNewShake() {
+        this.builder = {
+          editingShakeId: null,
+          name: '',
+          items: []
+        };
+        this.persistBuilderDraft();
+        this.navigate('builder');
+      }
+
+      renderBuilderView() {
+        const isEditing = Boolean(this.builder.editingShakeId);
+
+        return `
+          <div class="space-y-4">
+            <!-- Shake-Name & Modus-Anzeige -->
+            <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider ${isEditing ? 'text-amber-500' : 'text-emerald-500'}">
+                  ${isEditing ? 'Gespeicherten Shake bearbeiten' : 'Neuen Shake zusammenstellen'}
+                </span>
+                ${(this.builder.items.length > 0 || isEditing) ? `
+                  <button onclick="window.app.resetBuilderPrompt()" class="text-xs font-bold text-slate-400 hover:text-rose-500 transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i>Neu / Leeren
+                  </button>
+                ` : ''}
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Name deines Shakes</label>
+                <input
+                  type="text"
+                  id="builder-shake-name"
+                  value="${esc(this.builder.name)}"
+                  oninput="window.app.onBuilderNameInput(this.value)"
+                  placeholder="z. B. Mein Masseshake, Frühstücksshake, Kalorienbombe"
+                  class="w-full px-3.5 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm sm:text-base font-extrabold focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <!-- Hauptbutton: Zutat aus Datenbank hinzufügen -->
+              <button
+                onclick="window.app.openIngredientPickerModal()"
+                class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-500/20 active:scale-[0.99] transition"
+              >
+                <i class="fa-solid fa-plus-circle text-base"></i>
+                <span>Zutat aus Lebensmittel-Datenbank hinzufügen</span>
+              </button>
+            </div>
+
+            <!-- Liste aller hinzugefügten Zutaten mit exakter Gramm/Milliliter-Steuerung -->
+            <div id="builder-items-list" class="space-y-2.5">
+              ${this.renderBuilderItemsHTML()}
+            </div>
+
+            <!-- Shake speichern Leiste -->
+            ${this.builder.items.length > 0 ? `
+              <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                <button
+                  onclick="window.app.saveCurrentShake()"
+                  class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 active:scale-[0.99] transition"
+                >
+                  <i class="fa-solid fa-floppy-disk"></i>
+                  <span>${isEditing ? 'Änderungen am Shake speichern' : 'Fertigen Shake speichern'}</span>
+                </button>
+                ${isEditing ? `
+                  <button
+                    onclick="window.app.saveCurrentShake(true)"
+                    class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs active:scale-95 transition"
+                  >
+                    <i class="fa-solid fa-copy mr-1"></i> Als neuen zusätzlichen Shake speichern
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      renderBuilderItemsHTML() {
+        if (this.builder.items.length === 0) {
+          return `
+            <div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-800 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-scale-balanced text-2xl"></i>
+              </div>
+              <h3 class="font-extrabold text-base">Noch keine Zutaten im Shake</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                Tippe oben auf «Zutat hinzufügen», wähle Lebensmittel aus deiner Datenbank und gib das genaue Gewicht in Gramm (g) oder Millilitern (ml) ein.
+              </p>
+            </div>
+          `;
+        }
+
+        return this.builder.items.map((item, idx) => {
+          const food = this.getFoodById(item.foodId, item.snapshotFood);
+          if (!food) return '';
+          const unit = food.unit === 'ml' ? 'ml' : 'g';
+          const imgSrc = food.image || getEmptyFoodPlaceholder(food.name);
+          const m = this.calculateItemMacros(food, item.amount);
+
+          return `
+            <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center gap-3">
+                <img src="${imgSrc}" alt="${esc(food.name)}" class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-slate-800 border border-slate-200 dark:border-slate-700" />
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-sm truncate">${esc(food.name)}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        ${esc(food.brand || 'Ohne Marke')} • (${fmt(food.kcal)} kcal / ${fmt(food.protein)} g P pro 100 ${unit})
+                      </div>
+                    </div>
+                    <button
+                      onclick="window.app.removeBuilderItem('${item.uid}')"
+                      title="Zutat entfernen"
+                      class="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 active:scale-95 transition"
+                    >
+                      <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                  </div>
+
+                  <!-- Exakter Beitrag DIESER Zutat zum gesamten Shake -->
+                  <div id="item-contrib-${item.uid}" class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs">
+                    <span class="font-extrabold text-amber-500">${fmt(m.kcal)} kcal</span>
+                    <span class="font-extrabold text-emerald-500">${fmt(m.protein)} g Protein</span>
+                    <span class="text-slate-500 dark:text-slate-400 text-[11px]">${fmt(m.carbs)} g KH · ${fmt(m.fat)} g Fett</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Exakte Gewichts- / Volumeneingabe in g oder ml (keine Stückzahlen!) -->
+              <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="window.app.adjustItemAmount('${item.uid}', -10)" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95 transition">-10</button>
+                  <button type="button" onclick="window.app.adjustItemAmount('${item.uid}', 10)" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95 transition">+10</button>
+                  <button type="button" onclick="window.app.adjustItemAmount('${item.uid}', 50)" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95 transition">+50</button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    id="amount-input-${item.uid}"
+                    value="${fmt(item.amount)}"
+                    oninput="window.app.onItemAmountInput('${item.uid}', this.value)"
+                    aria-label="Menge in ${unit}"
+                    class="w-24 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-right font-extrabold text-sm text-emerald-600 dark:text-emerald-300 focus:outline-none focus:border-emerald-500"
+                  />
+                  <span class="text-xs font-extrabold w-6 text-slate-600 dark:text-slate-300">${unit}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      onBuilderNameInput(val) {
+        this.builder.name = val;
+        const badge = document.getElementById('live-shake-title-badge');
+        if (badge) badge.textContent = val.trim() || 'Neuer Shake';
+        this.persistBuilderDraft();
+      }
+
+      // Aktualisiert SOFORT bei jedem Tastendruck den Einzelbeitrag der Zutat UND die Live-Gesamtleiste
+      onItemAmountInput(uid, rawValue) {
+        const item = this.builder.items.find((i) => i.uid === uid);
+        if (!item) return;
+        item.amount = parseNum(rawValue, 0);
+
+        const food = this.getFoodById(item.foodId, item.snapshotFood);
+        const m = this.calculateItemMacros(food, item.amount);
+
+        const contribEl = document.getElementById(`item-contrib-${uid}`);
+        if (contribEl) {
+          contribEl.innerHTML = `
+            <span class="font-extrabold text-amber-500">${fmt(m.kcal)} kcal</span>
+            <span class="font-extrabold text-emerald-500">${fmt(m.protein)} g Protein</span>
+            <span class="text-slate-500 dark:text-slate-400 text-[11px]">${fmt(m.carbs)} g KH · ${fmt(m.fat)} g Fett</span>
+          `;
+        }
+
+        this.updateLiveNutritionBar();
+        this.persistBuilderDraft();
+      }
+
+      adjustItemAmount(uid, delta) {
+        const item = this.builder.items.find((i) => i.uid === uid);
+        if (!item) return;
+        item.amount = Math.max(0, Math.round((parseNum(item.amount, 0) + delta) * 10) / 10);
+        const inp = document.getElementById(`amount-input-${uid}`);
+        if (inp) inp.value = fmt(item.amount);
+        this.onItemAmountInput(uid, item.amount);
+      }
+
+      removeBuilderItem(uid) {
+        this.builder.items = this.builder.items.filter((i) => i.uid !== uid);
+        this.persistBuilderDraft();
+        this.renderCurrentView(false);
+      }
+
+      resetBuilderPrompt() {
+        this.confirmAction({
+          title: 'Shake-Editor zurücksetzen?',
+          message: 'Möchtest du die aktuelle Zusammenstellung leeren und einen neuen Shake beginnen? (Gespeicherte Shakes unter «Meine Shakes» bleiben natürlich erhalten.)',
+          confirmLabel: 'Ja, leeren',
+          danger: false,
+          onConfirm: async () => {
+            this.startNewShake();
+          }
+        });
+      }
+
+      // Aktualisiert die permanent sichtbare Live-Nährwertübersicht
+      updateLiveNutritionBar() {
+        const totals = this.calculateShakeTotals(this.builder.items);
+        const setTxt = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+
+        setTxt('live-shake-title-badge', (this.builder.name || '').trim() || 'Neuer Shake');
+        setTxt('live-kcal', fmt(totals.kcal, 1));
+        setTxt('live-protein', fmt(totals.protein, 1));
+        setTxt('live-carbs', fmt(totals.carbs, 1));
+        setTxt('live-fat', fmt(totals.fat, 1));
+        setTxt('live-sugar', `${fmt(totals.sugar, 1)} g`);
+        setTxt('live-fiber', `${fmt(totals.fiber, 1)} g`);
+        setTxt('live-count', String(totals.validItemsCount));
+        setTxt('live-total-weight', `${fmt(totals.totalWeight, 0)} g / ml gesamt`);
+      }
+
+      /* -------------------------------------------------------------------
+         ZUTATEN-AUSWAHL-MODAL (MIT SUCHE, BILD, MARKE & EXAKTER GRAMM-EINGABE)
+         ------------------------------------------------------------------- */
+      openIngredientPickerModal() {
+        this.pickerSearchQuery = '';
+        this.openModal(`
+          <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <h3 class="font-extrabold text-base sm:text-lg">Zutat auswählen</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Gib direkt die genaue Menge in g oder ml ein</p>
+            </div>
+            <button onclick="window.app.closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                type="text"
+                id="picker-search-input"
+                oninput="window.app.onPickerSearch(this.value)"
+                placeholder="Lebensmittel oder Marke suchen..."
+                class="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="button"
+              onclick="window.app.openFoodModal(null, true)"
+              class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              <i class="fa-solid fa-plus"></i> Neues Lebensmittel in Datenbank anlegen
+            </button>
+          </div>
+
+          <div id="picker-foods-list" class="p-4 space-y-2.5 overflow-y-auto max-h-[58vh] no-scrollbar">
+            ${this.renderPickerListHTML('')}
+          </div>
+        `);
+      }
+
+      renderPickerListHTML(query) {
+        const q = query.trim().toLowerCase();
+        const list = this.foods.filter(
+          (f) => !q || (f.name || '').toLowerCase().includes(q) || (f.brand || '').toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          return `<div class="text-center py-8 text-xs text-slate-500">Kein passendes Lebensmittel gefunden.</div>`;
+        }
+
+        return list.map((f) => {
+          const unit = f.unit === 'ml' ? 'ml' : 'g';
+          const defaultAmt = unit === 'ml' ? '250' : '100';
+          const imgSrc = f.image || getEmptyFoodPlaceholder(f.name);
+
+          return `
+            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 flex items-center gap-3">
+              <img src="${imgSrc}" alt="${esc(f.name)}" class="w-13 h-13 w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-700" />
+              <div class="flex-1 min-w-0">
+                <div class="font-extrabold text-xs sm:text-sm truncate">${esc(f.name)}</div>
+                <div class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">${esc(f.brand || 'Ohne Marke')}</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                  pro 100 ${unit}: ${fmt(f.kcal)} kcal · ${fmt(f.protein)} g P
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  id="pick-amt-${f.id}"
+                  value="${defaultAmt}"
+                  aria-label="Menge in ${unit}"
+                  class="w-16 px-2 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-right font-extrabold text-xs focus:outline-none focus:border-emerald-500"
+                />
+                <span class="text-[11px] font-bold text-slate-500 w-5">${unit}</span>
+                <button
+                  type="button"
+                  onclick="window.app.confirmPickFood('${f.id}')"
+                  class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center shadow-sm active:scale-95 transition"
+                >
+                  <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      onPickerSearch(val) {
+        this.pickerSearchQuery = val;
+        const container = document.getElementById('picker-foods-list');
+        if (container) container.innerHTML = this.renderPickerListHTML(val);
+      }
+
+      confirmPickFood(foodId) {
+        const inp = document.getElementById(`pick-amt-${foodId}`);
+        const amount = inp ? parseNum(inp.value, 100) : 100;
+        this.addFoodToBuilder(foodId, amount);
+      }
+
+      addFoodToBuilder(foodId, amount = 100) {
+        const food = this.getFoodById(foodId);
+        if (!food) return;
+        this.builder.items.push({
+          uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          foodId: food.id,
+          amount: Math.max(0, parseNum(amount, 100)),
+          snapshotFood: { ...food }
+        });
+        this.persistBuilderDraft();
+        this.closeModal();
+        this.toast(`${fmt(amount)} ${food.unit} ${food.name} hinzugefügt`);
+        if (this.currentTab !== 'builder') {
+          this.navigate('builder');
+        } else {
+          this.renderCurrentView(false);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         SHAKE DAUERHAFT SPEICHERN, BEARBEITEN, DUPLIZIEREN, LÖSCHEN
+         ------------------------------------------------------------------- */
+      async saveCurrentShake(forceAsNewCopy = false) {
+        if (this.builder.items.length === 0) {
+          this.toast('Füge zuerst mindestens eine Zutat hinzu.', 'error');
+          return;
+        }
+        const name = (this.builder.name || '').trim() || `Mein Shake #${this.shakes.length + 1}`;
+        const isNew = forceAsNewCopy || !this.builder.editingShakeId;
+        const id = isNew
+          ? 'shake_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)
+          : this.builder.editingShakeId;
+
+        const cleanItems = this.builder.items.map((i) => {
+          const food = this.getFoodById(i.foodId, i.snapshotFood);
+          return {
+            foodId: i.foodId,
+            amount: parseNum(i.amount, 0),
+            snapshotFood: food ? { ...food } : null
+          };
+        });
+
+        const shakeDoc = {
+          id,
+          name: forceAsNewCopy ? `${name} (Kopie)` : name,
+          items: cleanItems,
+          updatedAt: Date.now()
+        };
+
+        await this.persistShake(shakeDoc);
+
+        // Builder leeren nach erfolgreichem Speichern
+        this.builder = { editingShakeId: null, name: '', items: [] };
+        await this.persistBuilderDraft();
+
+        this.toast(`Shake «${shakeDoc.name}» dauerhaft gespeichert!`);
+        this.navigate('shakes');
+      }
+
+      editSavedShake(shakeId) {
+        const shake = this.shakes.find((s) => s.id === shakeId);
+        if (!shake) return;
+        this.builder = {
+          editingShakeId: shake.id,
+          name: shake.name,
+          items: (shake.items || []).map((item) => ({
+            uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            foodId: item.foodId,
+            amount: parseNum(item.amount, 0),
+            snapshotFood: item.snapshotFood || this.getFoodById(item.foodId)
+          }))
+        };
+        this.persistBuilderDraft();
+        this.navigate('builder');
+      }
+
+      async duplicateSavedShake(shakeId) {
+        const shake = this.shakes.find((s) => s.id === shakeId);
+        if (!shake) return;
+        const copy = {
+          id: 'shake_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: `${shake.name} (Kopie)`,
+          items: JSON.parse(JSON.stringify(shake.items || [])),
+          updatedAt: Date.now()
+        };
+        await this.persistShake(copy);
+        this.toast(`«${copy.name}» erstellt!`);
+        this.renderCurrentView(false);
+      }
+
+      confirmDeleteShake(shakeId) {
+        const shake = this.shakes.find((s) => s.id === shakeId);
+        if (!shake) return;
+        this.confirmAction({
+          title: 'Gespeicherten Shake löschen?',
+          message: `Möchtest du «${shake.name}» wirklich dauerhaft löschen?`,
+          confirmLabel: 'Ja, löschen',
+          danger: true,
+          onConfirm: async () => {
+            await this.removeShake(shakeId);
+            if (this.builder.editingShakeId === shakeId) {
+              this.builder = { editingShakeId: null, name: '', items: [] };
+              await this.persistBuilderDraft();
+            }
+            this.toast('Shake gelöscht', 'info');
+            this.renderCurrentView(false);
+          }
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         VIEW 4: MEINE GESPEICHERTEN SHAKES
+         ------------------------------------------------------------------- */
+      renderShakesView() {
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-extrabold">Meine Shakes</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Öffnen, anpassen, duplizieren oder heute tracken</p>
+              </div>
+              <button onclick="window.app.startNewShake()" class="flex items-center gap-2 py-2.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition">
+                <i class="fa-solid fa-plus"></i>
+                <span>Neuer Shake</span>
+              </button>
+            </div>
+
+            ${this.shakes.length === 0 ? `
+              <div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                  <i class="fa-solid fa-bottle-water text-2xl"></i>
+                </div>
+                <div class="font-extrabold text-base">Noch keine gespeicherten Shakes</div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+                  Stelle deinen ersten individuellen Muskelaufbau-Shake zusammen und speichere ihn hier ab.
+                </p>
+                <button onclick="window.app.startNewShake()" class="py-2.5 px-5 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-xs">
+                  + Jetzt Shake erstellen
+                </button>
+              </div>
+            ` : `
+              <div class="space-y-3.5">
+                ${this.shakes.map((shake) => this.renderSavedShakeCard(shake)).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      renderSavedShakeCard(shake) {
+        const totals = this.calculateShakeTotals(shake.items);
+        const todayISO = getTodayISO();
+
+        // Bilder-Collage der enthaltenen Zutaten
+        const ingredientRows = (shake.items || []).map((item) => {
+          const food = this.getFoodById(item.foodId, item.snapshotFood);
+          if (!food) return null;
+          const m = this.calculateItemMacros(food, item.amount);
+          return {
+            food,
+            amount: item.amount,
+            unit: food.unit === 'ml' ? 'ml' : 'g',
+            img: food.image || getEmptyFoodPlaceholder(food.name),
+            kcal: m.kcal,
+            protein: m.protein
+          };
+        }).filter(Boolean);
+
+        return `
+          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <!-- Titel + Bilder-Vorschau -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="font-extrabold text-base sm:text-lg leading-tight">${esc(shake.name)}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${ingredientRows.length} Zutaten • ${fmt(totals.totalWeight, 0)} g / ml Gesamtmenge
+                </p>
+              </div>
+              <div class="flex -space-x-2.5 shrink-0 overflow-hidden">
+                ${ingredientRows.slice(0, 4).map((row) => `
+                  <img src="${row.img}" alt="${esc(row.food.name)}" class="w-9 h-9 rounded-full object-cover ring-2 ring-white dark:ring-slate-900 bg-slate-700" />
+                `).join('')}
+                ${ingredientRows.length > 4 ? `
+                  <div class="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 ring-2 ring-white dark:ring-slate-900 flex items-center justify-center text-[10px] font-extrabold">
+                    +${ingredientRows.length - 4}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Gesamtnährwerte des Shakes -->
+            <div class="grid grid-cols-4 gap-1.5 text-center">
+              <div class="rounded-2xl bg-amber-500/10 py-2 px-1">
+                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Kalorien</div>
+                <div class="text-sm font-extrabold text-amber-600 dark:text-amber-400">${fmt(totals.kcal, 0)} kcal</div>
+              </div>
+              <div class="rounded-2xl bg-emerald-500/10 py-2 px-1">
+                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Protein</div>
+                <div class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">${fmt(totals.protein)} g</div>
+              </div>
+              <div class="rounded-2xl bg-sky-500/10 py-2 px-1">
+                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Kohlenh.</div>
+                <div class="text-sm font-extrabold text-sky-600 dark:text-sky-400">${fmt(totals.carbs)} g</div>
+              </div>
+              <div class="rounded-2xl bg-rose-500/10 py-2 px-1">
+                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Fett</div>
+                <div class="text-sm font-extrabold text-rose-600 dark:text-rose-400">${fmt(totals.fat)} g</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+              <span>Zucker: <strong>${fmt(totals.sugar)} g</strong></span>
+              <span>Ballaststoffe: <strong>${fmt(totals.fiber)} g</strong></span>
+            </div>
+
+            <!-- Zutaten-Chips mit exakten Gramm/ml Angaben -->
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${ingredientRows.map((r) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">
+                  <img src="${r.img}" alt="" class="w-4 h-4 rounded-full object-cover" />
+                  <span>${fmt(r.amount)} ${r.unit} ${esc(r.food.name)}</span>
+                </span>
+              `).join('')}
+            </div>
+
+            <!-- Aktionsleiste: Heute trinken, Bearbeiten, Duplizieren, Löschen -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <button
+                onclick="window.app.logShakeToDay('${shake.id}', '${todayISO}')"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <i class="fa-solid fa-calendar-plus"></i>
+                <span>Zu Heute hinzufügen</span>
+              </button>
+
+              <button
+                onclick="window.app.editSavedShake('${shake.id}')"
+                class="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 active:scale-95 transition"
+              >
+                <i class="fa-solid fa-pen"></i>
+                <span>Bearbeiten</span>
+              </button>
+
+              <button
+                onclick="window.app.duplicateSavedShake('${shake.id}')"
+                title="Duplizieren"
+                class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition"
+              >
+                <i class="fa-solid fa-copy text-xs"></i>
+              </button>
+
+              <button
+                onclick="window.app.confirmDeleteShake('${shake.id}')"
+                title="Löschen"
+                class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition"
+              >
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* -------------------------------------------------------------------
+         VIEW 5: TAGESÜBERSICHT (SEPARATER TAGES-TRACKER)
+         ------------------------------------------------------------------- */
+      changeSelectedDate(offsetDays) {
+        const [y, m, d] = this.selectedDate.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + offsetDays);
+        const ny = dt.getFullYear();
+        const nm = String(dt.getMonth() + 1).padStart(2, '0');
+        const nd = String(dt.getDate()).padStart(2, '0');
+        this.selectedDate = `${ny}-${nm}-${nd}`;
+        this.renderCurrentView(false);
+      }
+
+      setExactDate(isoVal) {
+        if (!isoVal) return;
+        this.selectedDate = isoVal;
+        this.renderCurrentView(false);
+      }
+
+      async logShakeToDay(shakeId, targetDate = null) {
+        const shake = this.shakes.find((s) => s.id === shakeId);
+        if (!shake) return;
+        const dateToUse = targetDate || this.selectedDate || getTodayISO();
+        const totals = this.calculateShakeTotals(shake.items);
+
+        const entry = {
+          id: 'diary_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: dateToUse,
+          shakeId: shake.id,
+          nameSnapshot: shake.name,
+          totalsSnapshot: totals,
+          createdAt: Date.now()
+        };
+
+        await this.persistDiaryEntry(entry);
+        this.toast(`«${shake.name}» zur Tagesübersicht hinzugefügt!`);
+        this.renderCurrentView(false);
+      }
+
+      openGoalsModal() {
+        this.openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="font-extrabold text-base">Persönliche Tagesziele</h3>
+            <button onclick="window.app.closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <form id="goals-form" class="p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-amber-500">Tägliches Kalorienziel (kcal)</label>
+              <input type="number" id="goal-kcal" value="${this.goals.kcal}" min="500" max="15000" class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-emerald-500">Tägliches Proteinziel (g)</label>
+              <input type="number" id="goal-protein" value="${this.goals.protein}" min="20" max="600" class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm" />
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm">
+              Ziele speichern
+            </button>
+          </form>
+        `);
+        const form = document.getElementById('goals-form');
+        if (form) {
+          form.onsubmit = async (e) => {
+            e.preventDefault();
+            const kcal = Math.max(500, parseNum(document.getElementById('goal-kcal').value, 3000));
+            const protein = Math.max(20, parseNum(document.getElementById('goal-protein').value, 180));
+            await this.persistGoals({ kcal, protein });
+            this.closeModal();
+            this.toast('Tagesziele aktualisiert');
+            this.renderCurrentView(false);
+          };
+        }
+      }
+
+      renderDiaryView() {
+        const dayStats = this.calculateDayTotals(this.selectedDate);
+        const dayEntries = this.diaryEntries.filter((e) => e.date === this.selectedDate);
+        const kcalPct = Math.min(100, Math.round((dayStats.kcal / Math.max(1, this.goals.kcal)) * 100));
+        const protPct = Math.min(100, Math.round((dayStats.protein / Math.max(1, this.goals.protein)) * 100));
+
+        return `
+          <div class="space-y-4">
+            <!-- Kopfbereich + Datumssteuerung -->
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-extrabold">Tagesübersicht</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Gesamtsumme deiner konsumierten Shakes</p>
+              </div>
+              <button onclick="window.app.openGoalsModal()" class="px-3 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                <i class="fa-solid fa-bullseye text-emerald-500"></i> Ziele
+              </button>
+            </div>
+
+            <!-- Datumsauswahl -->
+            <div class="p-3 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shadow-sm">
+              <button onclick="window.app.changeSelectedDate(-1)" class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center active:scale-95 transition">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+              </button>
+              <div class="flex flex-col items-center">
+                <span class="font-extrabold text-sm">${esc(formatDateLabel(this.selectedDate))}</span>
+                <input
+                  type="date"
+                  value="${this.selectedDate}"
+                  onchange="window.app.setExactDate(this.value)"
+                  class="text-[11px] text-emerald-500 font-bold bg-transparent focus:outline-none cursor-pointer mt-0.5"
+                />
+              </div>
+              <button onclick="window.app.changeSelectedDate(1)" class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center active:scale-95 transition">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+              </button>
+            </div>
+
+            <!-- Gesamtsumme des Tages -->
+            <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-lg space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Tages-Gesamtwerte</span>
+                <span class="text-xs text-slate-300 font-semibold">${dayEntries.length} Shake(s)</span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                <div class="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30">
+                  <div class="text-[11px] text-amber-300 font-semibold">Gesamtkalorien</div>
+                  <div class="text-lg font-extrabold text-amber-400 mt-0.5">${fmt(dayStats.kcal, 0)} <span class="text-xs">kcal</span></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30">
+                  <div class="text-[11px] text-emerald-300 font-semibold">Gesamtprotein</div>
+                  <div class="text-lg font-extrabold text-emerald-400 mt-0.5">${fmt(dayStats.protein)} <span class="text-xs">g</span></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-500/15 border border-sky-500/30">
+                  <div class="text-[11px] text-sky-300 font-semibold">Kohlenhydrate</div>
+                  <div class="text-lg font-extrabold text-sky-400 mt-0.5">${fmt(dayStats.carbs)} <span class="text-xs">g</span></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30">
+                  <div class="text-[11px] text-rose-300 font-semibold">Gesamtfett</div>
+                  <div class="text-lg font-extrabold text-rose-400 mt-0.5">${fmt(dayStats.fat)} <span class="text-xs">g</span></div>
+                </div>
+              </div>
+
+              <!-- Fortschrittsbalken für Muskelaufbau-Ziele -->
+              <div class="space-y-2 pt-1">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Kalorienziel (${this.goals.kcal} kcal)</span>
+                    <span class="font-bold text-amber-400">${kcalPct}%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-700 overflow-hidden">
+                    <div class="h-full bg-amber-400 rounded-full transition-all" style="width:${kcalPct}%"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Proteinziel (${this.goals.protein} g)</span>
+                    <span class="font-bold text-emerald-400">${protPct}%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-700 overflow-hidden">
+                    <div class="h-full bg-emerald-400 rounded-full transition-all" style="width:${protPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gespeicherten Shake zu diesem Tag hinzufügen -->
+            <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+              <h3 class="font-extrabold text-sm">Gespeicherten Shake zum Tag hinzufügen</h3>
+              ${this.shakes.length === 0 ? `
+                <p class="text-xs text-slate-500">Speichere zuerst einen Shake unter «Shake Bau», um ihn hier auszuwählen.</p>
+              ` : `
+                <div class="space-y-2">
+                  ${this.shakes.map((s) => {
+                    const t = this.calculateShakeTotals(s.items);
+                    return `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                        <div class="min-w-0">
+                          <div class="font-bold text-xs sm:text-sm truncate">${esc(s.name)}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                            ${fmt(t.kcal, 0)} kcal · ${fmt(t.protein)} g Protein · ${fmt(t.carbs)} g KH · ${fmt(t.fat)} g Fett
+                          </div>
+                        </div>
+                        <button
+                          onclick="window.app.logShakeToDay('${s.id}', '${this.selectedDate}')"
+                          class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shrink-0 active:scale-95 transition"
+                        >
+                          + Hinzufügen
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <!-- Konsumierte Shakes an diesem Tag -->
+            <div class="space-y-2">
+              <h3 class="font-extrabold text-sm px-1">Eingetragene Shakes am gewählten Tag</h3>
+              ${dayEntries.length === 0 ? `
+                <div class="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                  An diesem Tag wurden noch keine Shakes eingetragen.
+                </div>
+              ` : dayEntries.map((entry) => {
+                const liveShake = this.shakes.find((s) => s.id === entry.shakeId);
+                const t = liveShake ? this.calculateShakeTotals(liveShake.items) : (entry.totalsSnapshot || {});
+                const title = liveShake ? liveShake.name : entry.nameSnapshot;
+                const timeStr = entry.createdAt ? new Date(entry.createdAt).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '';
+
+                return `
+                  <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shadow-sm">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-sm truncate">${esc(title)}</div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <strong class="text-amber-500">${fmt(t.kcal, 0)} kcal</strong> ·
+                        <strong class="text-emerald-500">${fmt(t.protein)} g P</strong> ·
+                        ${fmt(t.carbs)} g KH · ${fmt(t.fat)} g F
+                        ${timeStr ? ` • ${timeStr} Uhr` : ''}
+                      </div>
+                    </div>
+                    <button
+                      onclick="window.app.removeDiaryEntryAndRefresh('${entry.id}')"
+                      title="Eintrag entfernen"
+                      class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 active:scale-95 transition"
+                    >
+                      <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      async removeDiaryEntryAndRefresh(entryId) {
+        await this.removeDiaryEntry(entryId);
+        this.toast('Eintrag aus Tagesübersicht entfernt', 'info');
+        this.renderCurrentView(false);
+      }
+    }
+
+    // App global für alle Touch-Events starten
+    window.app = new NutritionShakeApp();
+  </script>
+</body>
+</html>
